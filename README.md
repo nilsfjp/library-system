@@ -9,7 +9,7 @@ behörigheter.
 
 ## Grupp
 
-- Nils Paulsson (`nils-fjp`)
+- Nils Paulsson (`nilsfjp`)
 - Dhannea Pearl Pettersson (`dhannea-pearl`)
 - Olena Vitkovska (`olenavitkovska86-ops`)
 
@@ -64,8 +64,8 @@ Lån skapas med en standardlånetid på två veckor och kan förlängas en gång
 
 ## Teknisk lösning
 
-- Java
-- JDBC mot MySQL
+- Java 21 och Maven
+- JDBC mot MySQL (`mysql-connector-j`)
 - Trelagersarkitektur
 - DTO:er och mapper-klasser mellan lager
 - Streams, lambda-uttryck och `Optional`
@@ -74,20 +74,23 @@ Lån skapas med en standardlånetid på två veckor och kan förlängas en gång
 
 ## Projektstruktur
 
-- `src/Main.java` - startklass för applikationen
-- `src/ui/` - menyer, konsolutskrifter och autentisering
-- `src/book/` - bokhantering
-- `src/loan/` - lånehantering
-- `src/member/` - medlemmar, profiler och adminflöden
-- `src/author/` - författarhantering
-- `src/category/` - kategorier
-- `src/base/` - gemensamma basklasser för controller, service och repository
-- `src/assets/` - SQL-skript, exempelkonfiguration och MySQL Connector
-- `src/docs/` - kravspecifikation, menyskiss och ERD
+- `pom.xml` - Maven-konfiguration och beroenden
+- `src/main/java/Main.java` - startklass för applikationen
+- `src/main/java/ui/` - menyer, konsolutskrifter och autentisering
+- `src/main/java/book/` - bokhantering
+- `src/main/java/loan/` - lånehantering
+- `src/main/java/member/` - medlemmar, profiler och adminflöden
+- `src/main/java/author/` - författarhantering
+- `src/main/java/category/` - kategorier
+- `src/main/java/base/` - gemensamma basklasser för controller, service och repository
+- `src/main/resources/` - exempelkonfiguration för databasen (`example-database.properties`)
+- `db/` - SQL-skript för schema och seed-data (`generate-library.sql`)
+- `docs/` - kravspecifikation, menyskiss och ERD
 
 ## Databas
 
-Projektet använder en lokal MySQL-databas. SQL-skriptet skapar schema och seed-data för bland annat:
+Projektet använder en lokal MySQL-databas. SQL-skriptet i `db/generate-library.sql` skapar schema och seed-data för
+bland annat:
 
 - 200 böcker
 - 60 författare
@@ -95,24 +98,26 @@ Projektet använder en lokal MySQL-databas. SQL-skriptet skapar schema och seed-
 - 50 medlemmar
 - ett antal aktiva och avslutade lån
 
-Databasen läses in via en lokal `database.properties`-fil.
+Databasen läses in via en lokal `src/main/resources/database.properties`-fil (som är ignorerad av Git).
 
 ## Kom igång
 
 ### Förutsättningar
 
 - JDK 21 eller senare
-- En lokal MySQL-server
+- Maven 3.9+
+- En lokal MySQL-server (för att köra applikationen)
 - En IDE, till exempel IntelliJ IDEA
 
 ### Starta projektet
 
-1. Skapa databasen genom att köra `src/assets/generate-library.sql` i MySQL.
-2. Skapa filen `src/database.properties` och lägg in era lokala uppgifter.
-3. Kontrollera att `src/assets/mysql-connector-j-9.6.0.jar` finns med på projektets classpath.
+1. Skapa databasen genom att köra `db/generate-library.sql` i MySQL.
+2. Kopiera `src/main/resources/example-database.properties` till `src/main/resources/database.properties` och lägg in era
+   lokala uppgifter.
+3. Bygg projektet med `mvn compile`.
 4. Starta applikationen via `Main` i er IDE, eller från terminalen med `bash ./test.sh`.
 
-Exempel på `src/database.properties`:
+Exempel på `src/main/resources/database.properties`:
 
 ```properties
 DB_URL=jdbc:mysql://localhost:3306/library
@@ -120,8 +125,7 @@ DB_USERNAME=root
 DB_PASSWORD=your_password
 ```
 
-Projektet är idag uppsatt som ett vanligt Java-projekt utan Maven eller Gradle. Skriptet `test.sh` kompilerar koden till
-en temporär katalog och startar sedan `Main`.
+Skriptet `test.sh` kompilerar projektet med Maven, bygger runtime-classpath och startar sedan `Main`.
 
 ## Demokonton
 
@@ -137,9 +141,9 @@ kan logga in.
 
 ## Dokumentation i repot
 
-- `src/docs/kravspec.md`
-- `src/docs/menyskiss`
-- `src/docs/Bibliotek_ERD.png`
+- `docs/kravspec.md`
+- `docs/menyskiss`
+- `docs/Bibliotek_ERD.png`
 
 ## Avgränsningar
 

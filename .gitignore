@@ -1,15 +1,13 @@
 database.properties
 src/database.properties
+src/main/resources/database.properties
 course-docs/
 example-code/
 
 ### IDE files ###
 # IntelliJ IDEA
-.idea/*
-src/.idea/*
-!.idea/libraries/
-.idea/libraries/*
-#!.idea/libraries/mysql_connector_j_9_6_0.xml
+.idea/
+src/.idea/
 *.iml
 .kotlin
 
@@ -47,7 +45,7 @@ build/
 *.log
 *.ctxt
 .mtj.tmp/
-#*.jar
+*.jar
 *.war
 *.nar
 *.ear
