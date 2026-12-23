@@ -11,11 +11,37 @@ import java.util.Properties;
 
 public abstract class BaseRepository<T, ID> {
 
-    private static final String URL;
-    private static final String USER;
-    private static final String PASSWORD;
+    private record ConnectionConfig(String url, String user, String password) {
+    }
 
-    static {
+    private static volatile ConnectionConfig connectionConfig;
+
+    static void configureConnection(String url, String user, String password) {
+        if (url == null || url.isBlank() || user == null || user.isBlank() || password == null) {
+            throw new IllegalArgumentException("Invalid database configuration");
+        }
+        connectionConfig = new ConnectionConfig(url, user, password);
+    }
+
+    static void resetConnectionConfig() {
+        connectionConfig = null;
+    }
+
+    private static ConnectionConfig getConnectionConfig() {
+        ConnectionConfig config = connectionConfig;
+        if (config != null) {
+            return config;
+        }
+
+        synchronized (BaseRepository.class) {
+            if (connectionConfig == null) {
+                connectionConfig = loadFromProperties();
+            }
+            return connectionConfig;
+        }
+    }
+
+    private static ConnectionConfig loadFromProperties() {
         Properties properties = new Properties();
 
         try (InputStream input = BaseRepository.class
@@ -27,15 +53,17 @@ public abstract class BaseRepository<T, ID> {
             }
 
             properties.load(input);
-            URL = properties.getProperty("DB_URL");
-            USER = properties.getProperty("DB_USERNAME");
-            PASSWORD = properties.getProperty("DB_PASSWORD");
+            String url = properties.getProperty("DB_URL");
+            String user = properties.getProperty("DB_USERNAME");
+            String password = properties.getProperty("DB_PASSWORD");
 
-            if (URL == null || URL.isBlank() ||
-                    USER == null || USER.isBlank() ||
-                    PASSWORD == null || PASSWORD.isBlank()) {
+            if (url == null || url.isBlank() ||
+                    user == null || user.isBlank() ||
+                    password == null || password.isBlank()) {
                 throw new IllegalStateException("Missing database properties");
             }
+
+            return new ConnectionConfig(url, user, password);
 
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load database properties", e);
@@ -43,7 +71,8 @@ public abstract class BaseRepository<T, ID> {
     }
 
     protected static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(URL, USER, PASSWORD);
+        ConnectionConfig config = getConnectionConfig();
+        return DriverManager.getConnection(config.url(), config.user(), config.password());
     }
 
     // Hämtar en sak av typ T om man matar in ett ID i funktionen

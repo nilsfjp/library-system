@@ -124,7 +124,7 @@ public class MemberController extends BaseController<Member, Integer> {
                 printAdminMember(member);
             }
 
-        } catch (SQLException e) {
+        } catch (IllegalArgumentException | SQLException e) {
             ConsoleExceptionHandler.print(e);
         }
     }
@@ -150,10 +150,8 @@ public class MemberController extends BaseController<Member, Integer> {
 
     public void addMemberByAdmin(Member currentMember) {
         try {
-            //service.validateLibrarianAccess(currentMember);
-
             CreateMemberDto createDto = buildCreateMemberFromInput();
-            Optional<MemberAdminDto> createdDto = service.createMemberByAdmin(currentMember,createDto);
+            Optional<MemberAdminDto> createdDto = service.createMemberByAdmin(currentMember, createDto);
 
             if (createdDto.isEmpty()) {
                 ConsolePrinter.printError("Member was not created.");

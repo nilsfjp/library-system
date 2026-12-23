@@ -175,11 +175,11 @@ public class MemberRepository extends BaseRepository<Member, Integer> {
     public void save(Member entity) throws SQLException {
         String sql = """
                 INSERT INTO library.members (
-                first_name,
-                last_name,
-                email,
-                password  
-              )VALUES (?, ?, ?, ?)
+                    first_name,
+                    last_name,
+                    email,
+                    password
+                ) VALUES (?, ?, ?, ?)
                 """;
         try (Connection connection = getConnection();
          PreparedStatement statement = connection.prepareStatement(sql)){

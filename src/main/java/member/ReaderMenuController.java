@@ -7,11 +7,9 @@ import ui.AuthController;
 import ui.Menu;
 
 import java.sql.SQLException;
-import java.util.Scanner;
 
 public class ReaderMenuController {
 
-    private static final Scanner SCANNER = new Scanner(System.in);
     private static final AuthController AUTH_CONTROLLER = new AuthController();
     private static final MemberController MEMBER_CONTROLLER = new MemberController();
 
@@ -60,7 +58,6 @@ public class ReaderMenuController {
     }
 
     //2. My Loans
-    //   private static void showMyLoansMenu(Member currentMember) throws SQLException {
     public static void showMyLoansMenu(Member currentMember) {
         Menu myLoansMenu = new Menu();
         myLoansMenu.setTopTitle("Reader Menu » My Loans");

@@ -19,9 +19,23 @@ public class LoanService extends BaseService<Loan, Integer> {
 
     private static final int DEFAULT_LOAN_WEEKS = 2;
 
-    private final LoanRepository loanRepository = new LoanRepository();
-    private final MemberRepository memberRepository = new MemberRepository();
-    private final BookRepository bookRepository = new BookRepository(new AuthorRepository(), new CategoryRepository());
+    private final LoanRepository loanRepository;
+    private final MemberRepository memberRepository;
+    private final BookRepository bookRepository;
+
+    public LoanService() {
+        this(
+                new LoanRepository(),
+                new MemberRepository(),
+                new BookRepository(new AuthorRepository(), new CategoryRepository())
+        );
+    }
+
+    public LoanService(LoanRepository loanRepository, MemberRepository memberRepository, BookRepository bookRepository) {
+        this.loanRepository = loanRepository;
+        this.memberRepository = memberRepository;
+        this.bookRepository = bookRepository;
+    }
 
     @Override
     protected BaseRepository<Loan, Integer> getRepository() {
@@ -38,9 +52,16 @@ public class LoanService extends BaseService<Loan, Integer> {
     }
 
     // skapa ett nytt lån för Member med memberId och bookId
-    public void createLoan(Integer memberId, Integer bookId) throws SQLException {
+    public void createLoan(Member currentMember, Integer memberId, Integer bookId) throws SQLException {
+        if (currentMember == null) {
+            throw new IllegalArgumentException("User is not authorized.");
+        }
         validateId(memberId);
         validateId(bookId);
+
+        if (!memberId.equals(currentMember.getId())) {
+            validateLibrarianAccess(currentMember);
+        }
 
         Member member = getMemberById(memberId);
         validateMemberCanBorrow(member);
@@ -80,7 +101,8 @@ public class LoanService extends BaseService<Loan, Integer> {
         return result;
     }
 
-    public List<ActiveLoanDto> getAllActiveLoans() throws SQLException {
+    public List<ActiveLoanDto> getAllActiveLoans(Member currentMember) throws SQLException {
+        validateLibrarianAccess(currentMember);
         List<ActiveLoanDto> result = new ArrayList<>();
 
         for (Loan loan : loanRepository.getActiveLoans()) {
@@ -113,7 +135,8 @@ public class LoanService extends BaseService<Loan, Integer> {
     }
 
     // uppdatera status för ett lån så att lånet blir återlämnat
-    public void returnLoan(Integer loanId) throws SQLException {
+    public void returnLoan(Member currentMember, Integer loanId) throws SQLException {
+        validateLibrarianAccess(currentMember);
         validateId(loanId);
 
         // använder lambda

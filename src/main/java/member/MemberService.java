@@ -130,11 +130,11 @@ public class MemberService extends BaseService<Member, Integer> {
 
         Member member = optionalMember.get();
 
-        if (!member.getPassword().equals(dto.getCurrentPassword())) {
+        if (!PasswordHasher.verify(dto.getCurrentPassword(), member.getPassword())) {
             throw new IllegalArgumentException("Current password is incorrect.");
         }
 
-        memberRepository.updatePassword(member.getId(), dto.getNewPassword());
+        memberRepository.updatePassword(member.getId(), PasswordHasher.hash(dto.getNewPassword()));
 
         return true;
     }
@@ -148,7 +148,7 @@ public class MemberService extends BaseService<Member, Integer> {
             return false;
         }
 
-        memberRepository.updatePassword(dto.getMemberId(), dto.getNewPassword());
+        memberRepository.updatePassword(dto.getMemberId(), PasswordHasher.hash(dto.getNewPassword()));
         return true;
     }
 
@@ -162,6 +162,7 @@ public class MemberService extends BaseService<Member, Integer> {
         }
 
         Member member = memberMapper.fromCreateDto(dto);
+        member.setPassword(PasswordHasher.hash(dto.getPassword()));
         memberRepository.save(member);
 
         return memberRepository.getByEmail(dto.getEmail())
@@ -210,23 +211,19 @@ public class MemberService extends BaseService<Member, Integer> {
 
         Member member = optionalMember.get();
 
-        if (!member.getPassword().equals(password)) {
+        if (!PasswordHasher.verify(password, member.getPassword())) {
             return Optional.empty();
         }
         MemberValidator.validateLoginAccess(member);
+
+        if (PasswordHasher.needsUpgrade(member.getPassword())) {
+            String hashedPassword = PasswordHasher.hash(password);
+            memberRepository.updatePassword(member.getId(), hashedPassword);
+            member.setPassword(hashedPassword);
+        }
+
         return Optional.of(member);
-
     }
-
-//    public void validateLibrarianAccess(Member currentMember) {
-//        if (currentMember == null) {
-//            throw new IllegalArgumentException("User is not authorized.");
-//        }
-//
-//        if (!"LIBRARIAN".equalsIgnoreCase(currentMember.getRole())) {
-//            throw new IllegalArgumentException("Access denied.");
-//        }
-//    }
 
     // =========================================================
     // Validation helpers
@@ -240,17 +237,3 @@ public class MemberService extends BaseService<Member, Integer> {
         }
     }
 }
-
-
-// =========================================================
-// Reader actions - 3. View my profile
-//                        --> 1. View my profile
-// =========================================================
-// 1 showCurrentMemberProfile (MemberController)
-//    -> 2 getProfileById (MemberService) +
-//       -> 3 validateId (MemberService) +
-//          -> 4 validateId (BaseService)
-//       -> 5 getById (MemberRepository)
-//       -> 6 toProfileDto (MemberMapper)
-//    -> 7 printProfileMember (MemberController)
-//    -> 8 printError (ConsolePrinter)

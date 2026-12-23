@@ -21,7 +21,7 @@ public class LibrarianMenuController {
         menu.setTopTitle("Main Menu » Librarian Menu");
         menu.setMainTitle("Librarian Menu");
         menu.setMenuInfo(ANSI.ITALIC + ANSI.BRIGHT_GREEN + "Welcome, " + currentMember.getFirstName() + "!" + ANSI.NO_ITALIC + ANSI.DEFAULT_FG);
-        menu.setExitOption("Logout"); /////
+        menu.setExitOption("Logout");
         menu.addMenuOption("Manage Books");
         menu.addMenuOption("Manage Loans");
         menu.addMenuOption("Manage Readers");
@@ -57,7 +57,7 @@ public class LibrarianMenuController {
         while (manageBooksMenu.showMenu()) {
             switch (manageBooksMenu.getChoice()) {
                 case 1 -> BookController.showAllBooksForAdmin(currentMember);
-                case 2 -> BookController.AdminSearchForBooks(currentMember);
+                case 2 -> BookController.adminSearchForBooks(currentMember);
                 case 3 -> BookController.addBookForAdmin(currentMember);
                 case 4 -> BookController.updateBookForAdmin(currentMember);
                 case 5 -> BookController.deleteBookForAdmin(currentMember);
@@ -78,9 +78,9 @@ public class LibrarianMenuController {
 
         while (manageLoansMenu.showMenu()) {
             switch (manageLoansMenu.getChoice()) {
-                case 1 -> LoanController.showAllActiveLoans();
+                case 1 -> LoanController.showAllActiveLoans(currentMember);
                 case 2 -> manageLoansMenu.setTemporaryPrePrompt(LoanController.createLoan(currentMember));
-                case 3 -> LoanController.showUpdateLoanMenu();
+                case 3 -> LoanController.showUpdateLoanMenu(currentMember);
             }
         }
     }

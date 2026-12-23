@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Scanner;
 
-public class BookController extends BaseController {
+public class BookController extends BaseController<Book, Integer> {
 
     private static final Scanner scanner = new Scanner(System.in);
     private static final BookService bookService = new BookService();
@@ -50,19 +50,18 @@ public class BookController extends BaseController {
     // Librarian
 
     // 2. Search Books - Admin
-    public static void AdminSearchForBooks(Member currentMember) {
+    public static void adminSearchForBooks(Member currentMember) {
         System.out.print("Search for title, author or genre: ");
         String keyword = scanner.nextLine();
 
         try {
-            List<BookManageDTO> books = bookService.AdminSearch(keyword);
+            List<BookManageDTO> books = bookService.adminSearch(currentMember, keyword);
 
             if (books.isEmpty()) {
                 if (bookService.hasRemovedBookMatch(keyword)) {
                     ConsolePrinter.printError("This book has been removed.");
                 } else {
                     ConsolePrinter.printError("No books found.");
-//                    return;
                 }
             }
 
@@ -75,7 +74,7 @@ public class BookController extends BaseController {
                 fields.put("Available Copies ", book.getAvailableCopies());
                 ConsolePrinter.printFields("Book Info ", fields);
             }
-        } catch (SQLException e) {
+        } catch (IllegalArgumentException | SQLException e) {
             ConsolePrinter.printError("Error: " + e.getMessage());
         }
     }
@@ -84,8 +83,8 @@ public class BookController extends BaseController {
     //   1. View Books - Admin
     public static void showAllBooksForAdmin(Member currentMember) {
         try {
-            printBooks(bookService.getAllBooksForAdmin());
-        } catch (SQLException e) {
+            printBooks(bookService.getAllBooksForAdmin(currentMember));
+        } catch (IllegalArgumentException | SQLException e) {
             ConsolePrinter.printError("Error: " + e.getMessage());
         }
     }
@@ -95,9 +94,9 @@ public class BookController extends BaseController {
     // 4. Remove Book Copy
     public static void updateBookForAdmin(Member currentMember) {
         try {
-            int bookId = searchAndSelect("Remove Book Copy");
-            String mesage = bookService.removeBookCopy(bookId);
-            ConsolePrinter.printSuccess(mesage);
+            int bookId = searchAndSelect("Remove Book Copy", currentMember);
+            String message = bookService.removeBookCopy(currentMember, bookId);
+            ConsolePrinter.printSuccess(message);
 
         } catch (IllegalArgumentException e) {
             ConsolePrinter.printError("Invalid input: " + e.getMessage());
@@ -109,8 +108,8 @@ public class BookController extends BaseController {
     // 5. Delete Book
     public static void deleteBookForAdmin(Member currentMember) {
         try {
-            int bookId = searchAndSelect("Delete book");
-            bookService.deleteBook(bookId);
+            int bookId = searchAndSelect("Delete book", currentMember);
+            bookService.deleteBook(currentMember, bookId);
             ConsolePrinter.printSuccess("Book deleted!");
 
         } catch (IllegalArgumentException e) {
@@ -121,12 +120,12 @@ public class BookController extends BaseController {
     }
 
     // Hjälpmetod - Sök efter en bok och välj genom ID
-    private static int searchAndSelect(String header) throws SQLException {
+    private static int searchAndSelect(String header, Member currentMember) throws SQLException {
         ConsolePrinter.printHeader(header);
         ConsolePrinter.printPrompt("Search title, author or genre: ");
         String keyword = scanner.nextLine();
 
-        List<BookManageDTO> books = bookService.AdminSearch(keyword);
+        List<BookManageDTO> books = bookService.adminSearch(currentMember, keyword);
         if (books.isEmpty()) {
             throw new IllegalArgumentException("No books found for that search");
         }
@@ -158,8 +157,8 @@ public class BookController extends BaseController {
     public static void addBookForAdmin(Member currentMember) {
         try {
             BookCreateDTO dto = createBookForAdmin();
-            bookService.addBook(dto);
-            ConsolePrinter.printSuccess("Book added succesfully!");
+            bookService.addBook(currentMember, dto);
+            ConsolePrinter.printSuccess("Book added successfully!");
 
         } catch (IllegalArgumentException e) {
             ConsolePrinter.printError("Invalid input: " + e.getMessage()); // validering från service

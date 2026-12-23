@@ -207,19 +207,16 @@ public class BookRepository extends BaseRepository<Book, Integer> {
 
     @Override
     public void deleteById(Integer id) throws SQLException {
-        String deletesql = "UPDATE books SET is_active = 0 WHERE id = ?"; // Soft delete
+        String deleteSql = "UPDATE books SET is_active = 0 WHERE id = ?";
 
-        try (Connection connection = getConnection()) {
-//            PreparedStatement updateStatement = connection.prepareStatement(updatesql);
-            PreparedStatement deleteStatement = connection.prepareStatement(deletesql);
-
-//            updateStatement.setInt(1, id);
-//            updateStatement.executeUpdate();
-
+        try (
+                Connection connection = getConnection();
+                PreparedStatement deleteStatement = connection.prepareStatement(deleteSql)
+        ) {
             deleteStatement.setInt(1, id);
             int rowsAffected = deleteStatement.executeUpdate();
             if (rowsAffected == 0) {
-                throw new SQLException("No book found with ID: ");
+                throw new SQLException("No book found with ID: " + id);
             }
         }
     }

@@ -41,8 +41,8 @@ public class AuthController {
 
             String status = MemberValidator.getNormalizedStatus(currentMember);
             if ("suspended".equals(status)) {
-                ConsolePrinter.printError("\"Your account is suspended. You can view your account and search books, \n" +
-                                    "but you cannot borrow, reserve, or renew items.");
+                ConsolePrinter.printError("Your account is suspended. You can view your account and search books,\n" +
+                        "but you cannot borrow, reserve, or renew items.");
             }
             if ("LIBRARIAN".equalsIgnoreCase(currentMember.getRole())) {
                 LibrarianMenuController.showLibrarianMenu(currentMember);

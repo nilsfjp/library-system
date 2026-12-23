@@ -1346,7 +1346,7 @@ CREATE TABLE members (
     membership_date DATE         NOT NULL DEFAULT (CURDATE()),
     membership_type VARCHAR(50)  NOT NULL DEFAULT 'standard',
     status VARCHAR(50) NOT NULL DEFAULT 'active',
-    password VARCHAR(50) NOT NULL DEFAULT 'password',
+    password VARCHAR(255) NOT NULL DEFAULT 'password',
     role VARCHAR(50) NOT NULL DEFAULT 'READER'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 /*!40101 SET character_set_client = @saved_cs_client */;

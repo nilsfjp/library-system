@@ -2,6 +2,7 @@ package loan;
 
 import base.BaseController;
 import member.Member;
+import member.MemberException;
 import ui.ANSI;
 import ui.ConsolePrinter;
 import ui.Menu;
@@ -22,16 +23,19 @@ public class LoanController extends BaseController<Loan, Integer> {
     // Startar menyn för att skapa ett nytt lån.
     public static String createLoan(Member currentMember) {
         try {
+            if (currentMember == null) {
+                return ANSI.BRIGHT_RED + "User is not authorized." + ANSI.DEFAULT_FG;
+            }
             int memberId;
-            if (currentMember.getRole().equals("LIBRARIAN")) {
+            if ("LIBRARIAN".equalsIgnoreCase(currentMember.getRole())) {
                 memberId = readPositiveInt("Enter member id: ");
             } else {
                 memberId = currentMember.getId();
             }
             int bookId = readPositiveInt("Enter book id: ");
-            loanService.createLoan(memberId, bookId);
+            loanService.createLoan(currentMember, memberId, bookId);
             return ANSI.BRIGHT_GREEN + "Loan created successfully." + ANSI.DEFAULT_FG;
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (MemberException | IllegalArgumentException | IllegalStateException e) {
             return ANSI.BRIGHT_RED + e.getMessage() + ANSI.DEFAULT_FG;
         } catch (SQLException e) {
             return ANSI.BRIGHT_RED + "Database error: " + e.getMessage() + ANSI.DEFAULT_FG;
@@ -132,7 +136,7 @@ public class LoanController extends BaseController<Loan, Integer> {
         try {
             loanService.returnLoanForMember(currentMember.getId(), loanId);
             return ANSI.BRIGHT_GREEN + "Loan returned successfully." + ANSI.DEFAULT_FG;
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (MemberException | IllegalArgumentException | IllegalStateException e) {
             return ANSI.BRIGHT_RED + e.getMessage() + ANSI.DEFAULT_FG;
         } catch (SQLException e) {
             return ANSI.BRIGHT_RED + "Database error: " + e.getMessage() + ANSI.DEFAULT_FG;
@@ -144,7 +148,7 @@ public class LoanController extends BaseController<Loan, Integer> {
         try {
             loanService.extendLoanForMember(currentMember.getId(), loanId);
             return ANSI.BRIGHT_GREEN + "Loan extended successfully." + ANSI.DEFAULT_FG;
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (MemberException | IllegalArgumentException | IllegalStateException e) {
             return ANSI.BRIGHT_RED + e.getMessage() + ANSI.DEFAULT_FG;
         } catch (SQLException e) {
             return ANSI.BRIGHT_RED + "Database error: " + e.getMessage() + ANSI.DEFAULT_FG;
@@ -188,21 +192,23 @@ public class LoanController extends BaseController<Loan, Integer> {
     }
 
     // Visar bibliotekariens vy över alla aktiva lån.
-    public static void showAllActiveLoans() {
+    public static void showAllActiveLoans(Member currentMember) {
         Menu allActiveLoansMenu = new Menu();
         allActiveLoansMenu.setTopTitle("Librarian Menu » Manage Loans » View All Active Loans");
         allActiveLoansMenu.setMainTitle("View All Active Loans");
         allActiveLoansMenu.setExitOption("Back to Manage Loans");
 
-        loadAllActiveLoansScreen(allActiveLoansMenu);
+        loadAllActiveLoansScreen(allActiveLoansMenu, currentMember);
         allActiveLoansMenu.showMenu();
     }
 
     // Hämtar alla aktiva lån och visar dem i informationsvyn.
-    private static void loadAllActiveLoansScreen(Menu menu) {
+    private static void loadAllActiveLoansScreen(Menu menu, Member currentMember) {
         try {
-            List<ActiveLoanDto> loans = loanService.getAllActiveLoans();
+            List<ActiveLoanDto> loans = loanService.getAllActiveLoans(currentMember);
             menu.setMenuInfo(loans.isEmpty() ? NO_ACTIVE_LOANS : String.join("\n", buildAllActiveLoanLines(loans)));
+        } catch (IllegalArgumentException e) {
+            menu.setMenuInfo(ANSI.RED + e.getMessage() + ANSI.DEFAULT_FG);
         } catch (SQLException e) {
             menu.setMenuInfo(ANSI.RED + "Database error: " + e.getMessage() + ANSI.DEFAULT_FG);
         }
@@ -225,43 +231,45 @@ public class LoanController extends BaseController<Loan, Integer> {
     }
 
     // Visar listan med lån som bibliotekarien kan uppdatera.
-    public static void showUpdateLoanMenu() {
+    public static void showUpdateLoanMenu(Member currentMember) {
         Menu updateLoanMenu = new Menu();
         updateLoanMenu.setTopTitle("Librarian Menu » Manage Loans » Update Loan");
         updateLoanMenu.setMainTitle("Update Loan");
         updateLoanMenu.setRenderMode(Menu.RenderMode.LIST);
         updateLoanMenu.setExitOption("Back to Manage Loans");
 
-        List<ActiveLoanDto> activeLoans = refreshUpdateLoanMenu(updateLoanMenu);
+        List<ActiveLoanDto> activeLoans = refreshUpdateLoanMenu(updateLoanMenu, currentMember);
 
         while (updateLoanMenu.showMenu()) {
             ActiveLoanDto selectedLoan = activeLoans.get(updateLoanMenu.getChoice() - 1);
-            String feedback = showUpdateLoanActionsMenu(selectedLoan);
+            String feedback = showUpdateLoanActionsMenu(currentMember, selectedLoan);
             if (!feedback.isEmpty()) {
                 updateLoanMenu.setTemporaryPrePrompt(feedback);
             }
-            activeLoans = refreshUpdateLoanMenu(updateLoanMenu);
+            activeLoans = refreshUpdateLoanMenu(updateLoanMenu, currentMember);
         }
     }
 
     // Laddar om listan med aktiva lån för uppdateringsmenyn.
-    private static List<ActiveLoanDto> refreshUpdateLoanMenu(Menu menu) {
-        return refreshActiveLoanListMenu(menu, UPDATE_LOAN_PROMPT);
+    private static List<ActiveLoanDto> refreshUpdateLoanMenu(Menu menu, Member currentMember) {
+        return refreshActiveLoanListMenu(menu, currentMember, UPDATE_LOAN_PROMPT);
     }
 
     // Hämtar aktiva lån och bygger listmenyn för bibliotekarien.
-    private static List<ActiveLoanDto> refreshActiveLoanListMenu(Menu menu, String prompt) {
+    private static List<ActiveLoanDto> refreshActiveLoanListMenu(Menu menu, Member currentMember, String prompt) {
         try {
-            List<ActiveLoanDto> loans = loanService.getAllActiveLoans();
+            List<ActiveLoanDto> loans = loanService.getAllActiveLoans(currentMember);
             setListMenuState(menu, loans.isEmpty() ? NO_ACTIVE_LOANS : prompt, buildActiveLoanListOptionTexts(loans));
             return loans;
+        } catch (IllegalArgumentException e) {
+            return setListLoadError(menu, e.getMessage());
         } catch (SQLException e) {
             return setListLoadError(menu, "Database error: " + e.getMessage());
         }
     }
 
     // Visar åtgärdsmenyn för ett lån som bibliotekarien valt.
-    private static String showUpdateLoanActionsMenu(ActiveLoanDto loan) {
+    private static String showUpdateLoanActionsMenu(Member currentMember, ActiveLoanDto loan) {
         Menu loanActionsMenu = new Menu();
         loanActionsMenu.setTopTitle("Librarian Menu » Manage Loans » Update Loan » Loan #" + loan.id());
         loanActionsMenu.setMainTitle("Update Loan");
@@ -271,7 +279,7 @@ public class LoanController extends BaseController<Loan, Integer> {
 
         while (loanActionsMenu.showMenu()) {
             if (loanActionsMenu.getChoice() == 1) {
-                return registerReturnedLoan(loan.id());
+                return registerReturnedLoan(currentMember, loan.id());
             }
         }
 
@@ -308,9 +316,9 @@ public class LoanController extends BaseController<Loan, Integer> {
     }
 
     // Registrerar ett återlämnat lån från bibliotekariens meny.
-    private static String registerReturnedLoan(Integer loanId) {
+    private static String registerReturnedLoan(Member currentMember, Integer loanId) {
         try {
-            loanService.returnLoan(loanId);
+            loanService.returnLoan(currentMember, loanId);
             return ANSI.BRIGHT_GREEN + "Loan returned successfully." + ANSI.DEFAULT_FG;
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ANSI.BRIGHT_RED + e.getMessage() + ANSI.DEFAULT_FG;

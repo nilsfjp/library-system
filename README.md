@@ -66,11 +66,12 @@ Lån skapas med en standardlånetid på två veckor och kan förlängas en gång
 
 - Java 21 och Maven
 - JDBC mot MySQL (`mysql-connector-j`)
-- Trelagersarkitektur
+- Trelagersarkitektur med rollkontroll i servicelagret
 - DTO:er och mapper-klasser mellan lager
 - Streams, lambda-uttryck och `Optional`
 - `record` för vissa DTO:er i lånehanteringen
 - SQL-transaktion vid skapande av bok med kopplad författare och kategori
+- Saltad PBKDF2-hashning för lösenord med automatisk uppgradering av äldre seed-lösenord vid inloggning
 
 ## Projektstruktur
 
@@ -79,7 +80,7 @@ Lån skapas med en standardlånetid på två veckor och kan förlängas en gång
 - `src/main/java/ui/` - menyer, konsolutskrifter och autentisering
 - `src/main/java/book/` - bokhantering
 - `src/main/java/loan/` - lånehantering
-- `src/main/java/member/` - medlemmar, profiler och adminflöden
+- `src/main/java/member/` - medlemmar, profiler, lösenordshashning och adminflöden
 - `src/main/java/author/` - författarhantering
 - `src/main/java/category/` - kategorier
 - `src/main/java/base/` - gemensamma basklasser för controller, service och repository
@@ -137,7 +138,8 @@ Skriptet `test.sh` kompilerar projektet med Maven, bygger runtime-classpath och 
 | Låntagare     | Expired   | `ava.white25@email.com`     | `NyUiOpAs` |
 
 Kontot med status `expired` är framför allt användbart för att demonstrera systemets åtkomstregler, eftersom det inte
-kan logga in.
+kan logga in. Vid första inloggningen med ett seed-konto uppgraderas lösenordet automatiskt från klartext till en saltad
+PBKDF2-hash i databasen.
 
 ## Dokumentation i repot
 
