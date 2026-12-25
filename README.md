@@ -72,6 +72,7 @@ Lån skapas med en standardlånetid på två veckor och kan förlängas en gång
 - `record` för vissa DTO:er i lånehanteringen
 - SQL-transaktion vid skapande av bok med kopplad författare och kategori
 - Saltad PBKDF2-hashning för lösenord med automatisk uppgradering av äldre seed-lösenord vid inloggning
+- Automatiserade enhets- och integrationstester med JUnit 5, Mockito och H2
 
 ## Projektstruktur
 
@@ -85,6 +86,7 @@ Lån skapas med en standardlånetid på två veckor och kan förlängas en gång
 - `src/main/java/category/` - kategorier
 - `src/main/java/base/` - gemensamma basklasser för controller, service och repository
 - `src/main/resources/` - exempelkonfiguration för databasen (`example-database.properties`)
+- `src/test/java/` - automatiserade tester som körs utan aktiv MySQL-server
 - `db/` - SQL-skript för schema och seed-data (`generate-library.sql`)
 - `docs/` - kravspecifikation, menyskiss och ERD
 
@@ -115,7 +117,7 @@ Databasen läses in via en lokal `src/main/resources/database.properties`-fil (s
 1. Skapa databasen genom att köra `db/generate-library.sql` i MySQL.
 2. Kopiera `src/main/resources/example-database.properties` till `src/main/resources/database.properties` och lägg in era
    lokala uppgifter.
-3. Bygg projektet med `mvn compile`.
+3. Bygg och kör testsviten med `mvn test` (kräver ingen aktiv MySQL-server).
 4. Starta applikationen via `Main` i er IDE, eller från terminalen med `bash ./test.sh`.
 
 Exempel på `src/main/resources/database.properties`:
