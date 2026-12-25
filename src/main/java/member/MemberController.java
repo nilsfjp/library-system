@@ -39,7 +39,7 @@ public class MemberController extends BaseController<Member, Integer> {
                 return;
             }
 
-            Optional<MemberProfileDto> optionalMember = service.getProfileById(currentMember.getId());
+            Optional<MemberProfileDto> optionalMember = service.getProfileById(currentMember, currentMember.getId());
 
             if (optionalMember.isPresent()) {
                 printProfileMember(optionalMember.get());
@@ -47,7 +47,7 @@ public class MemberController extends BaseController<Member, Integer> {
                 ConsolePrinter.printError("Profile not found.");
             }
 
-        } catch (SQLException e) {
+        } catch (IllegalArgumentException | SQLException e) {
             ConsoleExceptionHandler.print(e);
         }
     }
@@ -59,7 +59,7 @@ public class MemberController extends BaseController<Member, Integer> {
                 return;
             }
 
-            Optional<MemberProfileDto> optionalMember = service.getProfileById(currentMember.getId());
+            Optional<MemberProfileDto> optionalMember = service.getProfileById(currentMember, currentMember.getId());
             if (optionalMember.isEmpty()) {
                 ConsolePrinter.printError("Member not found.");
                 return;
@@ -70,7 +70,7 @@ public class MemberController extends BaseController<Member, Integer> {
             printProfileMember(currentDto);
 
             UpdateMyProfileDto updateDto = buildUpdatedMyProfileFromInput(currentDto);
-            Optional<MemberProfileDto> updatedMember = service.updateOwnProfile(currentMember.getId(), updateDto);
+            Optional<MemberProfileDto> updatedMember = service.updateOwnProfile(currentMember, updateDto);
 
             if (updatedMember.isEmpty()) {
                 ConsolePrinter.printError("Profile was not updated.");
@@ -93,7 +93,7 @@ public class MemberController extends BaseController<Member, Integer> {
             }
 
             ChangePasswordDto dto = buildChangePasswordDto(currentMember);
-            boolean changed = service.changeOwnPassword(dto);
+            boolean changed = service.changeOwnPassword(currentMember, dto);
 
             if (!changed) {
                 ConsolePrinter.printError("Password was not changed.");
@@ -225,7 +225,7 @@ public class MemberController extends BaseController<Member, Integer> {
             ConsolePrinter.printSuccess("Selected member:");
             printAdminMember(targetMember);
 
-            List<LoanSummaryDto> activeLoans = loanService.getActiveLoansByMember(targetMember.getId());
+            List<LoanSummaryDto> activeLoans = loanService.getActiveLoansByMember(currentMember, targetMember.getId());
 
             if (!activeLoans.isEmpty()) {
                 ConsolePrinter.printError(MemberConsoleView.activeLoansDeleteLine1());

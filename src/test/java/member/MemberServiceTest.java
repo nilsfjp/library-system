@@ -130,7 +130,7 @@ class MemberServiceTest {
         dto.setNewPassword("NewStrongPass99");
         dto.setConfirmNewPassword("NewStrongPass99");
 
-        boolean changed = memberService.changeOwnPassword(dto);
+        boolean changed = memberService.changeOwnPassword(activeReader, dto);
 
         assertTrue(changed);
         ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
@@ -151,7 +151,7 @@ class MemberServiceTest {
 
         IllegalArgumentException ex = assertThrows(
                 IllegalArgumentException.class,
-                () -> memberService.changeOwnPassword(wrongDto)
+                () -> memberService.changeOwnPassword(suspendedReader, wrongDto)
         );
         assertEquals("Current password is incorrect.", ex.getMessage());
 
@@ -161,11 +161,41 @@ class MemberServiceTest {
         validDto.setNewPassword("UpgradedPass456");
         validDto.setConfirmNewPassword("UpgradedPass456");
 
-        assertTrue(memberService.changeOwnPassword(validDto));
+        assertTrue(memberService.changeOwnPassword(suspendedReader, validDto));
         ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
         verify(memberRepository).updatePassword(eq(17), hashCaptor.capture());
         assertTrue(PasswordHasher.isHashed(hashCaptor.getValue()));
         assertTrue(PasswordHasher.verify("UpgradedPass456", hashCaptor.getValue()));
+    }
+
+    @Test
+    void selfServiceMemberOperationsEnforceCallerIdentity() throws SQLException {
+        ChangePasswordDto otherMemberDto = new ChangePasswordDto();
+        otherMemberDto.setMemberId(17);
+        otherMemberDto.setCurrentPassword("CrFvTgBy");
+        otherMemberDto.setNewPassword("HijackPass1");
+        otherMemberDto.setConfirmNewPassword("HijackPass1");
+
+        assertEquals("User is not authorized.",
+                assertThrows(IllegalArgumentException.class, () -> memberService.changeOwnPassword(null, otherMemberDto)).getMessage());
+        assertEquals("Access denied.",
+                assertThrows(IllegalArgumentException.class, () -> memberService.changeOwnPassword(activeReader, otherMemberDto)).getMessage());
+
+        UpdateMyProfileDto profileDto = new UpdateMyProfileDto();
+        profileDto.setFirstName("Abigail");
+        profileDto.setLastName("Thomas");
+        profileDto.setEmail("abigail.thomas4@email.com");
+        assertEquals("User is not authorized.",
+                assertThrows(IllegalArgumentException.class, () -> memberService.updateOwnProfile(null, profileDto)).getMessage());
+
+        assertEquals("User is not authorized.",
+                assertThrows(IllegalArgumentException.class, () -> memberService.getProfileById(null, 8)).getMessage());
+        assertEquals("Access denied.",
+                assertThrows(IllegalArgumentException.class, () -> memberService.getProfileById(activeReader, 17)).getMessage());
+
+        when(memberRepository.getById(17)).thenReturn(Optional.of(suspendedReader));
+        assertTrue(memberService.getProfileById(librarian, 17).isPresent());
+        verify(memberRepository, never()).updatePassword(anyInt(), anyString());
     }
 
     @Test
@@ -261,7 +291,7 @@ class MemberServiceTest {
     @Test
     void deleteMemberByAdminBlocksWhenActiveLoansExistAndDeletesWhenNoneExist() throws SQLException {
         when(memberRepository.getById(8)).thenReturn(Optional.of(activeReader));
-        when(loanService.getActiveLoansByMember(8)).thenReturn(List.of(
+        when(loanService.getActiveLoansByMember(librarian, 8)).thenReturn(List.of(
                 new LoanSummaryDto(1, "Dune", LocalDate.now(), LocalDate.now().plusWeeks(2), false)
         ));
 
@@ -269,10 +299,13 @@ class MemberServiceTest {
                 MemberException.class,
                 () -> memberService.deleteMemberByAdmin(librarian, 8)
         );
-        assertTrue(ex.getMessage().contains("active") || ex.getMessage().contains("borrowed books"));
+        assertEquals(
+                "Member cannot be deleted because they have borrowed books that are not returned yet.",
+                ex.getMessage()
+        );
         verify(memberRepository, never()).deleteById(8);
 
-        when(loanService.getActiveLoansByMember(8)).thenReturn(List.of());
+        when(loanService.getActiveLoansByMember(librarian, 8)).thenReturn(List.of());
         assertTrue(memberService.deleteMemberByAdmin(librarian, 8));
         verify(memberRepository).deleteById(8);
     }
@@ -297,7 +330,7 @@ class MemberServiceTest {
 
         IllegalArgumentException ex = assertThrows(
                 IllegalArgumentException.class,
-                () -> memberService.updateOwnProfile(8, dto)
+                () -> memberService.updateOwnProfile(activeReader, dto)
         );
         assertEquals("Email is already in use.", ex.getMessage());
         verify(memberRepository, never()).update(any());

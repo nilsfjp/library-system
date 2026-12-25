@@ -103,6 +103,13 @@ bland annat:
 
 Databasen läses in via en lokal `src/main/resources/database.properties`-fil (som är ignorerad av Git).
 
+Om du uppgraderar en befintlig databas som skapades med en äldre version av skriptet (där `members.password` var
+`VARCHAR(50)`), bredda kolumnen innan du loggar in så att PBKDF2-hashar får plats:
+
+```sql
+ALTER TABLE members MODIFY password VARCHAR(255) NOT NULL DEFAULT 'password';
+```
+
 ## Kom igång
 
 ### Förutsättningar

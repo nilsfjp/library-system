@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,11 +56,19 @@ class PasswordHasherTest {
             "pbkdf2_sha256$notanumber$AAAA$BBBB",
             "pbkdf2_sha256$0$AAAA$BBBB",
             "pbkdf2_sha256$-5$AAAA$BBBB",
+            "pbkdf2_sha256$2147483647$AAAA$BBBB",
             "pbkdf2_sha256$120000$%%%invalid%%%$BBBB",
             "pbkdf2_sha256$120000$$BBBB"
     })
     void verifySafelyRejectsMalformedHashedStrings(String malformed) {
         assertFalse(PasswordHasher.verify("anyPassword", malformed));
+    }
+
+    @Test
+    void verifyDummyRunsCleanlyAndHashRejectsExcessiveIterations() {
+        assertDoesNotThrow(() -> PasswordHasher.verifyDummy("nonexistent-user-password"));
+        assertDoesNotThrow(() -> PasswordHasher.verifyDummy(null));
+        assertThrows(IllegalArgumentException.class, () -> PasswordHasher.hash("valid", 1_000_001));
     }
 
     @Test

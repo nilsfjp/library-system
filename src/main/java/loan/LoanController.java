@@ -50,7 +50,7 @@ public class LoanController extends BaseController<Loan, Integer> {
         activeLoansMenu.setRenderMode(Menu.RenderMode.LIST);
         activeLoansMenu.setExitOption("Back to My Loans");
 
-        List<LoanSummaryDto> activeLoans = refreshActiveLoansMenu(activeLoansMenu, currentMember.getId());
+        List<LoanSummaryDto> activeLoans = refreshActiveLoansMenu(activeLoansMenu, currentMember);
 
         while (activeLoansMenu.showMenu()) {
             LoanSummaryDto selectedLoan = activeLoans.get(activeLoansMenu.getChoice() - 1);
@@ -58,14 +58,14 @@ public class LoanController extends BaseController<Loan, Integer> {
             if (!feedback.isEmpty()) {
                 activeLoansMenu.setTemporaryPrePrompt(feedback);
             }
-            activeLoans = refreshActiveLoansMenu(activeLoansMenu, currentMember.getId());
+            activeLoans = refreshActiveLoansMenu(activeLoansMenu, currentMember);
         }
     }
 
     // Hämtar aktiva lån via service och uppdaterar listmenyn.
-    private static List<LoanSummaryDto> refreshActiveLoansMenu(Menu menu, Integer memberId) {
+    private static List<LoanSummaryDto> refreshActiveLoansMenu(Menu menu, Member currentMember) {
         try {
-            List<LoanSummaryDto> loans = loanService.getActiveLoansByMember(memberId);
+            List<LoanSummaryDto> loans = loanService.getActiveLoansByMember(currentMember, currentMember.getId());
             setListMenuState(
                     menu,
                     loans.isEmpty() ? NO_ACTIVE_LOANS : ACTIVE_LOANS_PROMPT,
@@ -134,7 +134,7 @@ public class LoanController extends BaseController<Loan, Integer> {
     // Returnerar ett aktivt lån för den inloggade medlemmen.
     private static String returnLoanForCurrentMember(Member currentMember, Integer loanId) {
         try {
-            loanService.returnLoanForMember(currentMember.getId(), loanId);
+            loanService.returnLoanForMember(currentMember, loanId);
             return ANSI.BRIGHT_GREEN + "Loan returned successfully." + ANSI.DEFAULT_FG;
         } catch (MemberException | IllegalArgumentException | IllegalStateException e) {
             return ANSI.BRIGHT_RED + e.getMessage() + ANSI.DEFAULT_FG;
@@ -146,7 +146,7 @@ public class LoanController extends BaseController<Loan, Integer> {
     // Förlänger ett aktivt lån för den inloggade medlemmen.
     private static String extendLoanForCurrentMember(Member currentMember, Integer loanId) {
         try {
-            loanService.extendLoanForMember(currentMember.getId(), loanId);
+            loanService.extendLoanForMember(currentMember, loanId);
             return ANSI.BRIGHT_GREEN + "Loan extended successfully." + ANSI.DEFAULT_FG;
         } catch (MemberException | IllegalArgumentException | IllegalStateException e) {
             return ANSI.BRIGHT_RED + e.getMessage() + ANSI.DEFAULT_FG;
@@ -162,14 +162,14 @@ public class LoanController extends BaseController<Loan, Integer> {
         loanHistoryMenu.setMainTitle("View Loan History");
         loanHistoryMenu.setExitOption("Back to My Loans");
 
-        loadLoanHistoryScreen(loanHistoryMenu, currentMember.getId());
+        loadLoanHistoryScreen(loanHistoryMenu, currentMember);
         loanHistoryMenu.showMenu();
     }
 
     // Hämtar lånehistoriken via service och fyller menyn med innehåll.
-    private static void loadLoanHistoryScreen(Menu menu, Integer memberId) {
+    private static void loadLoanHistoryScreen(Menu menu, Member currentMember) {
         try {
-            List<LoanHistoryDto> loans = loanService.getLoanHistoryByMember(memberId);
+            List<LoanHistoryDto> loans = loanService.getLoanHistoryByMember(currentMember, currentMember.getId());
             menu.setMenuInfo(loans.isEmpty() ? NO_LOAN_HISTORY : String.join("\n", buildLoanHistoryLines(loans)));
         } catch (IllegalArgumentException e) {
             menu.setMenuInfo(ANSI.RED + e.getMessage() + ANSI.DEFAULT_FG);

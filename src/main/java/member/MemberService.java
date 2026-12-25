@@ -41,7 +41,8 @@ public class MemberService extends BaseService<Member, Integer> {
         MemberValidator.validateId(id);
     }
 
-    public Optional<MemberProfileDto> getProfileById(Integer id) throws SQLException {
+    public Optional<MemberProfileDto> getProfileById(Member currentMember, Integer id) throws SQLException {
+        validateSelfOrLibrarianAccess(currentMember, id);
         validateId(id);
         return memberRepository.getById(id).map(memberMapper::toProfileDto);
     }
@@ -95,8 +96,10 @@ public class MemberService extends BaseService<Member, Integer> {
         return memberRepository.getById(member.getId())
                 .map(memberMapper::toAdminDto);
     }
-    public Optional<MemberProfileDto> updateOwnProfile(Integer memberId, UpdateMyProfileDto dto) throws SQLException {
+    public Optional<MemberProfileDto> updateOwnProfile(Member currentMember, UpdateMyProfileDto dto) throws SQLException {
+        validateAuthenticatedUser(currentMember);
         MemberValidator.validateUpdateMyProfileDto(dto);
+        Integer memberId = currentMember.getId();
         MemberValidator.validateId(memberId);
 
         Optional<Member> optionalMember = memberRepository.getById(memberId);
@@ -119,8 +122,10 @@ public class MemberService extends BaseService<Member, Integer> {
 
         return Optional.of(memberMapper.toProfileDto(updatedMember.get()));
     }
-    public boolean changeOwnPassword(ChangePasswordDto dto) throws SQLException {
+    public boolean changeOwnPassword(Member currentMember, ChangePasswordDto dto) throws SQLException {
+        validateAuthenticatedUser(currentMember);
         MemberValidator.validateChangePasswordDto(dto);
+        validateSelfAccess(currentMember, dto.getMemberId());
 
         Optional<Member> optionalMember = memberRepository.getById(dto.getMemberId());
 
@@ -181,7 +186,7 @@ public class MemberService extends BaseService<Member, Integer> {
             return false;
         }
 
-        List<LoanSummaryDto> activeLoans = loanService.getActiveLoansByMember(memberId);
+        List<LoanSummaryDto> activeLoans = loanService.getActiveLoansByMember(currentMember, memberId);
         if (!activeLoans.isEmpty()) {
             throw new MemberException(
                     "Member cannot be deleted because they have borrowed books that are not returned yet."
@@ -206,6 +211,7 @@ public class MemberService extends BaseService<Member, Integer> {
         Optional<Member> optionalMember = memberRepository.getByEmail(email);
 
         if (optionalMember.isEmpty()) {
+            PasswordHasher.verifyDummy(password);
             return Optional.empty();
         }
 

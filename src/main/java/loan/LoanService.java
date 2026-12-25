@@ -53,15 +53,9 @@ public class LoanService extends BaseService<Loan, Integer> {
 
     // skapa ett nytt lån för Member med memberId och bookId
     public void createLoan(Member currentMember, Integer memberId, Integer bookId) throws SQLException {
-        if (currentMember == null) {
-            throw new IllegalArgumentException("User is not authorized.");
-        }
+        validateSelfOrLibrarianAccess(currentMember, memberId);
         validateId(memberId);
         validateId(bookId);
-
-        if (!memberId.equals(currentMember.getId())) {
-            validateLibrarianAccess(currentMember);
-        }
 
         Member member = getMemberById(memberId);
         validateMemberCanBorrow(member);
@@ -76,7 +70,8 @@ public class LoanService extends BaseService<Loan, Integer> {
         loanRepository.createLoan(loan);
     }
 
-    public List<LoanSummaryDto> getActiveLoansByMember(Integer memberId) throws SQLException {
+    public List<LoanSummaryDto> getActiveLoansByMember(Member currentMember, Integer memberId) throws SQLException {
+        validateSelfOrLibrarianAccess(currentMember, memberId);
         validateMemberExists(memberId);
 
         List<LoanSummaryDto> result = new ArrayList<>();
@@ -89,7 +84,8 @@ public class LoanService extends BaseService<Loan, Integer> {
     }
 
     // Hämtar medlemmens avslutade lån och mappar dem till DTO:er för historikvyn.
-    public List<LoanHistoryDto> getLoanHistoryByMember(Integer memberId) throws SQLException {
+    public List<LoanHistoryDto> getLoanHistoryByMember(Member currentMember, Integer memberId) throws SQLException {
+        validateSelfOrLibrarianAccess(currentMember, memberId);
         validateMemberExists(memberId);
 
         List<LoanHistoryDto> result = new ArrayList<>();
@@ -114,12 +110,15 @@ public class LoanService extends BaseService<Loan, Integer> {
         return result;
     }
 
-    public void returnLoanForMember(Integer memberId, Integer loanId) throws SQLException {
-        getActiveLoanForMember(memberId, loanId);
+    public void returnLoanForMember(Member currentMember, Integer loanId) throws SQLException {
+        validateAuthenticatedUser(currentMember);
+        getActiveLoanForMember(currentMember.getId(), loanId);
         loanRepository.returnLoan(loanId);
     }
 
-    public void extendLoanForMember(Integer memberId, Integer loanId) throws SQLException {
+    public void extendLoanForMember(Member currentMember, Integer loanId) throws SQLException {
+        validateAuthenticatedUser(currentMember);
+        Integer memberId = currentMember.getId();
         validateMemberCanBorrow(getMemberById(memberId));
 
         Loan loan = getActiveLoanForMember(memberId, loanId);

@@ -1,34 +1,36 @@
 package base;
 
+import member.Member;
+
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
-import member.Member;
 
 public abstract class BaseService<T, ID> {
 
     protected abstract BaseRepository<T, ID> getRepository();
 
-    public Optional<T> getById(ID id) throws SQLException {
+    protected Optional<T> getById(ID id) throws SQLException {
         validateId(id);
         return getRepository().getById(id);
     }
 
-    public List<T> getAll() throws SQLException {
+    protected List<T> getAll() throws SQLException {
         return getRepository().getAll();
     }
 
-    public void save(T entity) throws SQLException {
+    protected void save(T entity) throws SQLException {
         validate(entity);
         getRepository().save(entity);
     }
 
-    public void update(T entity) throws SQLException {
+    protected void update(T entity) throws SQLException {
         validate(entity);
         getRepository().update(entity);
     }
 
-    public void deleteById(ID id) throws SQLException {
+    protected void deleteById(ID id) throws SQLException {
         validateId(id);
         getRepository().deleteById(id);
     }
@@ -45,12 +47,33 @@ public abstract class BaseService<T, ID> {
         }
     }
 
-    protected void validateLibrarianAccess(Member currentMember) {
+    protected void validateAuthenticatedUser(Member currentMember) {
         if (currentMember == null) {
             throw new IllegalArgumentException("User is not authorized.");
         }
+    }
+
+    protected void validateLibrarianAccess(Member currentMember) {
+        validateAuthenticatedUser(currentMember);
 
         if (!"LIBRARIAN".equalsIgnoreCase(currentMember.getRole())) {
+            throw new IllegalArgumentException("Access denied.");
+        }
+    }
+
+    protected void validateSelfOrLibrarianAccess(Member currentMember, Integer targetMemberId) {
+        validateAuthenticatedUser(currentMember);
+
+        if (!"LIBRARIAN".equalsIgnoreCase(currentMember.getRole())
+                && !Objects.equals(currentMember.getId(), targetMemberId)) {
+            throw new IllegalArgumentException("Access denied.");
+        }
+    }
+
+    protected void validateSelfAccess(Member currentMember, Integer targetMemberId) {
+        validateAuthenticatedUser(currentMember);
+
+        if (!Objects.equals(currentMember.getId(), targetMemberId)) {
             throw new IllegalArgumentException("Access denied.");
         }
     }

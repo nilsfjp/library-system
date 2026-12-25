@@ -3,6 +3,7 @@ package base;
 import author.Author;
 import author.AuthorRepository;
 import author.AuthorService;
+import book.Book;
 import book.BookCreateDTO;
 import book.BookDetailDTO;
 import book.BookMapper;
@@ -24,6 +25,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -56,6 +60,7 @@ class RepositoryH2IntegrationTest {
 
         BaseRepository.configureConnection(jdbcUrl, "sa", "");
 
+        // Mirror of the table definitions in db/generate-library.sql (keep in sync with schema changes).
         try (Connection connection = DriverManager.getConnection(jdbcUrl, "sa", "");
              Statement stmt = connection.createStatement()) {
             stmt.execute("""
@@ -211,13 +216,13 @@ class RepositoryH2IntegrationTest {
         loanService.createLoan(reader, reader.getId(), bookId);
         assertEquals(1, bookRepository.getById(bookId).orElseThrow().getAvailableCopies());
 
-        List<LoanSummaryDto> activeLoans = loanService.getActiveLoansByMember(reader.getId());
+        List<LoanSummaryDto> activeLoans = loanService.getActiveLoansByMember(reader, reader.getId());
         assertEquals(1, activeLoans.size());
         int loanId = activeLoans.getFirst().id();
         LocalDate originalDueDate = activeLoans.getFirst().dueDate();
 
-        loanService.extendLoanForMember(reader.getId(), loanId);
-        LocalDate extendedDueDate = loanService.getActiveLoansByMember(reader.getId()).getFirst().dueDate();
+        loanService.extendLoanForMember(reader, loanId);
+        LocalDate extendedDueDate = loanService.getActiveLoansByMember(reader, reader.getId()).getFirst().dueDate();
         assertEquals(originalDueDate.plusWeeks(2), extendedDueDate);
 
         List<ActiveLoanDto> allActive = loanService.getAllActiveLoans(librarian);
@@ -226,9 +231,9 @@ class RepositoryH2IntegrationTest {
 
         loanService.returnLoan(librarian, loanId);
         assertEquals(2, bookRepository.getById(bookId).orElseThrow().getAvailableCopies());
-        assertTrue(loanService.getActiveLoansByMember(reader.getId()).isEmpty());
+        assertTrue(loanService.getActiveLoansByMember(reader, reader.getId()).isEmpty());
 
-        List<LoanHistoryDto> history = loanService.getLoanHistoryByMember(reader.getId());
+        List<LoanHistoryDto> history = loanService.getLoanHistoryByMember(reader, reader.getId());
         assertEquals(1, history.size());
         assertEquals("The Left Hand of Darkness", history.getFirst().bookTitle());
 
@@ -264,6 +269,7 @@ class RepositoryH2IntegrationTest {
         memberRepository.deleteById(loaded.getId());
         assertTrue(memberRepository.getById(loaded.getId()).isEmpty());
 
+        // Mirror of the table definitions in db/generate-library.sql (keep in sync with schema changes).
         try (Connection connection = DriverManager.getConnection(jdbcUrl, "sa", "");
              Statement stmt = connection.createStatement()) {
             stmt.execute("""
@@ -278,5 +284,12 @@ class RepositoryH2IntegrationTest {
                 () -> loanRepository.createLoan(unavailableLoan)
         );
         assertTrue(loanRepository.getActiveLoansByMember(2).isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> bookRepository.update(new Book()));
+    }
+
+    @Test
+    void schemaScriptWidensMemberPasswordColumnForPbkdf2Hashes() throws IOException {
+        String sql = Files.readString(Path.of("db/generate-library.sql"));
+        assertTrue(sql.contains("password VARCHAR(255)"));
     }
 }

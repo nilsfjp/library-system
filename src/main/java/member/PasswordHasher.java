@@ -13,9 +13,14 @@ public final class PasswordHasher {
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
     private static final String FORMAT_PREFIX = "pbkdf2_sha256";
     private static final int ITERATIONS = 120_000;
+    private static final int MAX_ITERATIONS = 1_000_000;
     private static final int SALT_BYTES = 16;
+    private static final int MAX_SALT_BYTES = 64;
     private static final int KEY_LENGTH_BITS = 256;
+    private static final int MAX_KEY_BYTES = 64;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String DUMMY_HASH =
+            "pbkdf2_sha256$120000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
     private PasswordHasher() {
     }
@@ -28,8 +33,8 @@ public final class PasswordHasher {
         if (rawPassword == null || rawPassword.isBlank()) {
             throw new IllegalArgumentException("Password cannot be empty.");
         }
-        if (iterations <= 0) {
-            throw new IllegalArgumentException("Iteration count must be positive.");
+        if (iterations <= 0 || iterations > MAX_ITERATIONS) {
+            throw new IllegalArgumentException("Iteration count must be between 1 and " + MAX_ITERATIONS + ".");
         }
 
         byte[] salt = new byte[SALT_BYTES];
@@ -55,6 +60,12 @@ public final class PasswordHasher {
                 storedPassword.getBytes(StandardCharsets.UTF_8),
                 rawPassword.getBytes(StandardCharsets.UTF_8)
         );
+    }
+
+    public static void verifyDummy(String rawPassword) {
+        if (rawPassword != null && !rawPassword.isEmpty()) {
+            verifyPbkdf2(rawPassword, DUMMY_HASH);
+        }
     }
 
     public static boolean isHashed(String storedPassword) {
@@ -90,7 +101,7 @@ public final class PasswordHasher {
         byte[] expectedHash;
         try {
             iterations = Integer.parseInt(parts[1]);
-            if (iterations <= 0) {
+            if (iterations <= 0 || iterations > MAX_ITERATIONS) {
                 return false;
             }
             salt = Base64.getDecoder().decode(parts[2]);
@@ -99,7 +110,8 @@ public final class PasswordHasher {
             return false;
         }
 
-        if (salt.length == 0 || expectedHash.length == 0) {
+        if (salt.length == 0 || salt.length > MAX_SALT_BYTES
+                || expectedHash.length == 0 || expectedHash.length > MAX_KEY_BYTES) {
             return false;
         }
 

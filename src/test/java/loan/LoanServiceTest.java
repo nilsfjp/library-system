@@ -141,7 +141,7 @@ class LoanServiceTest {
         when(memberRepository.getById(8)).thenReturn(Optional.of(activeReader));
         when(loanRepository.getById(40)).thenReturn(Optional.of(activeLoan));
 
-        loanService.extendLoanForMember(8, 40);
+        loanService.extendLoanForMember(activeReader, 40);
 
         verify(loanRepository).extendLoan(40, dueDate.plusWeeks(2));
     }
@@ -157,7 +157,7 @@ class LoanServiceTest {
 
         IllegalStateException ex = assertThrows(
                 IllegalStateException.class,
-                () -> loanService.extendLoanForMember(8, 41)
+                () -> loanService.extendLoanForMember(activeReader, 41)
         );
         assertEquals("Overdue loans cannot be extended.", ex.getMessage());
         verify(loanRepository, never()).extendLoan(anyInt(), any());
@@ -174,7 +174,7 @@ class LoanServiceTest {
 
         IllegalStateException ex = assertThrows(
                 IllegalStateException.class,
-                () -> loanService.extendLoanForMember(8, 42)
+                () -> loanService.extendLoanForMember(activeReader, 42)
         );
         assertEquals("Loan has already been extended once.", ex.getMessage());
         verify(loanRepository, never()).extendLoan(anyInt(), any());
@@ -183,19 +183,19 @@ class LoanServiceTest {
     @Test
     void extendLoanBlocksSuspendedMemberAndForeignOrReturnedLoans() throws SQLException {
         when(memberRepository.getById(17)).thenReturn(Optional.of(suspendedReader));
-        assertThrows(MemberException.class, () -> loanService.extendLoanForMember(17, 40));
+        assertThrows(MemberException.class, () -> loanService.extendLoanForMember(suspendedReader, 40));
 
         LocalDate today = LocalDate.now();
         Loan foreignLoan = new Loan(43, 5, 10, today, today.plusWeeks(2), null);
         when(memberRepository.getById(8)).thenReturn(Optional.of(activeReader));
         when(loanRepository.getById(43)).thenReturn(Optional.of(foreignLoan));
         assertEquals("That loan does not belong to the current member.",
-                assertThrows(IllegalArgumentException.class, () -> loanService.extendLoanForMember(8, 43)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> loanService.extendLoanForMember(activeReader, 43)).getMessage());
 
         Loan returnedLoan = new Loan(44, 5, 8, today.minusDays(5), today.plusDays(9), today.minusDays(1));
         when(loanRepository.getById(44)).thenReturn(Optional.of(returnedLoan));
         assertEquals("Loan has already been returned.",
-                assertThrows(IllegalStateException.class, () -> loanService.extendLoanForMember(8, 44)).getMessage());
+                assertThrows(IllegalStateException.class, () -> loanService.extendLoanForMember(activeReader, 44)).getMessage());
     }
 
     @Test
@@ -208,11 +208,32 @@ class LoanServiceTest {
         when(loanRepository.getById(50)).thenReturn(Optional.of(ownActiveLoan));
         when(loanRepository.getById(51)).thenReturn(Optional.of(otherMemberLoan));
 
-        loanService.returnLoanForMember(8, 50);
+        loanService.returnLoanForMember(activeReader, 50);
         verify(loanRepository).returnLoan(50);
 
         assertEquals("That loan does not belong to the current member.",
-                assertThrows(IllegalArgumentException.class, () -> loanService.returnLoanForMember(8, 51)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> loanService.returnLoanForMember(activeReader, 51)).getMessage());
+    }
+
+    @Test
+    void memberScopedLoanOperationsEnforceCallerIdentity() throws SQLException {
+        assertEquals("User is not authorized.",
+                assertThrows(IllegalArgumentException.class, () -> loanService.getActiveLoansByMember(null, 8)).getMessage());
+        assertEquals("Access denied.",
+                assertThrows(IllegalArgumentException.class, () -> loanService.getActiveLoansByMember(activeReader, 10)).getMessage());
+        assertEquals("User is not authorized.",
+                assertThrows(IllegalArgumentException.class, () -> loanService.getLoanHistoryByMember(null, 8)).getMessage());
+        assertEquals("Access denied.",
+                assertThrows(IllegalArgumentException.class, () -> loanService.getLoanHistoryByMember(activeReader, 10)).getMessage());
+        assertEquals("User is not authorized.",
+                assertThrows(IllegalArgumentException.class, () -> loanService.returnLoanForMember(null, 50)).getMessage());
+        assertEquals("User is not authorized.",
+                assertThrows(IllegalArgumentException.class, () -> loanService.extendLoanForMember(null, 50)).getMessage());
+
+        verify(loanRepository, never()).getActiveLoansByMember(anyInt());
+        verify(loanRepository, never()).getLoanHistoryByMember(anyInt());
+        verify(loanRepository, never()).returnLoan(anyInt());
+        verify(loanRepository, never()).extendLoan(anyInt(), any());
     }
 
     @Test
@@ -263,7 +284,7 @@ class LoanServiceTest {
         when(memberRepository.getById(8)).thenReturn(Optional.of(activeReader));
         when(loanRepository.getById(70)).thenReturn(Optional.of(dueTodayLoan));
 
-        loanService.extendLoanForMember(8, 70);
+        loanService.extendLoanForMember(activeReader, 70);
 
         verify(loanRepository).extendLoan(70, dueDateToday.plusWeeks(2));
     }
@@ -280,17 +301,17 @@ class LoanServiceTest {
         when(loanRepository.getLoanHistoryByMember(8)).thenReturn(List.of(returned));
         when(bookRepository.getById(5)).thenReturn(Optional.of(bookWithCopies(5, "Dune", 3, 2)));
 
-        List<LoanSummaryDto> activeDtos = loanService.getActiveLoansByMember(8);
+        List<LoanSummaryDto> activeDtos = loanService.getActiveLoansByMember(activeReader, 8);
         assertEquals(1, activeDtos.size());
         assertEquals("Unknown book", activeDtos.getFirst().bookTitle());
 
-        List<LoanHistoryDto> historyDtos = loanService.getLoanHistoryByMember(8);
+        List<LoanHistoryDto> historyDtos = loanService.getLoanHistoryByMember(librarian, 8);
         assertEquals(1, historyDtos.size());
         assertEquals("Dune", historyDtos.getFirst().bookTitle());
 
         when(memberRepository.getById(999)).thenReturn(Optional.empty());
         assertEquals("Member not found.",
-                assertThrows(IllegalArgumentException.class, () -> loanService.getActiveLoansByMember(999)).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> loanService.getActiveLoansByMember(librarian, 999)).getMessage());
     }
 
     @Test

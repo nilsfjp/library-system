@@ -203,6 +203,7 @@ public class BookRepository extends BaseRepository<Book, Integer> {
 
     @Override
     public void update(Book entity) throws SQLException {
+        throw new UnsupportedOperationException("Book metadata updates are not implemented.");
     }
 
     @Override

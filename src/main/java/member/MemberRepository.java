@@ -164,8 +164,6 @@ public class MemberRepository extends BaseRepository<Member, Integer> {
                         resultSet.getString("role")
                 ));
             }
-        } catch (SQLException e) {
-            System.out.println("Error: " + e.getMessage());
         }
 
         return members;
